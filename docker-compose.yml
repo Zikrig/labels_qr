@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  qr-detector:
+    build: .
+    container_name: qr-barcode-detector
+    volumes:
+      # Монтируем папку с изображениями
+      - ./data:/app/data:ro
+      # Монтируем папку для результатов
+      - ./output:/app/output
+      # Монтируем папку для аннотированных изображений
+      - ./annotated_images:/app/annotated_images
+    environment:
+      - PYTHONUNBUFFERED=1
+    # Переопределяем команду по умолчанию
+    command: ["python", "barcode_detector.py", "--input", "data", "--output", "output/results.json", "--save-annotated", "--annotated-dir", "annotated_images", "--save-segments", "--segments-dir", "output"]
+    
+  # Сервис для обработки одного изображения
+  qr-detector-single:
+    build: .
+    container_name: qr-barcode-detector-single
+    volumes:
+      - ./data:/app/data:ro
+      - ./output:/app/output
+      - ./annotated_images:/app/annotated_images
+    environment:
+      - PYTHONUNBUFFERED=1
+    # Команда будет переопределена при запуске
+    command: ["python", "barcode_detector.py", "--single", "data/example.jpg", "--save-annotated", "--save-segments"]
+    profiles:
+      - single
