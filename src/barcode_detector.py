@@ -185,12 +185,31 @@ class BarcodeDetector:
             rect = code['rect']
             x, y, w, h = rect['x'], rect['y'], rect['width'], rect['height']
             
-            # Увеличиваем боундинги на 30 пикселей с каждой стороны
-            padding = 30
-            x1 = max(0, x - padding)
-            y1 = max(0, y - padding)
-            x2 = min(image.shape[1], x + w + padding)
-            y2 = min(image.shape[0], y + h + padding)
+            # Базовое увеличение боундингов на 40 пикселей с каждой стороны
+            base_padding = 10
+            x1 = max(0, x - base_padding)
+            y1 = max(0, y - base_padding)
+            x2 = min(image.shape[1], x + w + base_padding)
+            y2 = min(image.shape[0], y + h + base_padding)
+            
+            # Если форма далека от квадратной, добавляем еще 20 пикселей по длинной стороне
+            aspect_ratio = max(w, h) / min(w, h)
+            if aspect_ratio > 1.1:  # Если соотношение сторон больше 1.2
+                extra_padding = 20
+                if w > h:  # Ширина больше высоты (горизонтальный код)
+                    x1 = max(0, x1 - extra_padding)
+                    x2 = min(image.shape[1], x2 + extra_padding)
+                else:  # Высота больше ширины (вертикальный код)
+                    y1 = max(0, y1 - extra_padding)
+                    y2 = min(image.shape[0], y2 + extra_padding)
+            
+            # Сохраняем увеличенные координаты для отображения
+            code['expanded_rect'] = {
+                'x': x1,
+                'y': y1,
+                'width': x2 - x1,
+                'height': y2 - y1
+            }
             
             # Вырезаем сегмент
             segment = image[y1:y2, x1:x2]
@@ -271,7 +290,8 @@ class BarcodeDetector:
             }
             
             for i, code in enumerate(codes):
-                rect = code['rect']
+                # Используем увеличенные координаты для отображения
+                rect = code.get('expanded_rect', code['rect'])
                 x, y, w, h = rect['x'], rect['y'], rect['width'], rect['height']
                 
                 # Получаем результат распознавания
@@ -286,9 +306,9 @@ class BarcodeDetector:
                 # Рисуем прямоугольник
                 cv2.rectangle(annotated, (x, y), (x + w, y + h), color, 3)
                 
-                # Создаем подпись
+                # Создаем подпись (подлиннее)
                 if code_type == 'QR_CODE':
-                    label = f"QR #{i+1}: {data[:15]}{'...' if len(data) > 15 else ''}"
+                    label = f"QR #{i+1}: {data[:30]}{'...' if len(data) > 30 else ''}"
                 elif code_type == 'BARCODE':
                     barcode_type = recognition.get('barcode_type', '')
                     label = f"BAR #{i+1} [{barcode_type}]: {data}"
@@ -358,15 +378,15 @@ class BarcodeDetector:
             logger.info(f"Результаты распознавания: QR={qr_codes}, BAR={barcodes}, UNK={unknown}")
         
         # Создание аннотированного изображения
-        annotated_path = None
-        if self.save_annotated and codes:
-            filename = os.path.basename(image_path)
+            annotated_path = None
+            if self.save_annotated and codes:
+                filename = os.path.basename(image_path)
             annotated_path = self.create_annotated_image(image, codes, filename)
-        
-        return {
+            
+            return {
             'image_path': image_path,
             'codes_count': len(codes),
-            'codes': codes,
+                'codes': codes,
             'annotated_image': annotated_path
         }
     
